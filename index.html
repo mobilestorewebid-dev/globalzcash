@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kas Personal - Mobile App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <style>
+        .page { display: none; }
+        .page.active { display: block; }
+        .bottom-nav-item.active { color: #3b82f6; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    
+    <!-- Header -->
+    <header class="bg-blue-600 text-white p-4 sticky top-0 z-50">
+        <div class="flex justify-between items-center">
+            <h1 class="text-xl font-bold">💰 Kas Personal</h1>
+            <button id="btn-add-transaction" class="bg-white text-blue-600 px-4 py-2 rounded-lg font-semibold shadow hover:bg-blue-50 transition">
+                + Transaksi
+            </button>
+        </div>
+    </header>
+
+    <!-- Dashboard Page -->
+    <div id="page-dashboard" class="page active p-4 pb-24">
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-2 gap-4 mb-6">
+            <div class="bg-green-500 text-white p-4 rounded-xl shadow-lg">
+                <p class="text-sm opacity-90">Pemasukan</p>
+                <p class="text-2xl font-bold" id="total-income">Rp 0</p>
+            </div>
+            <div class="bg-red-500 text-white p-4 rounded-xl shadow-lg">
+                <p class="text-sm opacity-90">Pengeluaran</p>
+                <p class="text-2xl font-bold" id="total-expense">Rp 0</p>
+            </div>
+        </div>
+        
+        <!-- Balance Card -->
+        <div class="bg-gradient-to-r from-blue-500 to-blue-700 text-white p-6 rounded-xl shadow-lg mb-6">
+            <p class="text-sm opacity-90">Saldo Saat Ini</p>
+            <p class="text-3xl font-bold" id="current-balance">Rp 0</p>
+        </div>
+
+        <!-- Recent Transactions -->
+        <div class="bg-white rounded-xl shadow-lg p-4">
+            <h2 class="text-lg font-bold text-gray-800 mb-4">Transaksi Terakhir</h2>
+            <div id="transactions-list" class="space-y-3">
+                <!-- Transactions will be loaded here -->
+            </div>
+            <div id="no-transactions" class="text-center py-8 text-gray-400 hidden">
+                <p>📭 Belum ada transaksi</p>
+                <p class="text-sm mt-2">Mulai catat transaksi Anda!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Page -->
+    <div id="page-history" class="page p-4 pb-24">
+        <div class="bg-white rounded-xl shadow-lg p-4">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-bold text-gray-800">Riwayat Transaksi</h2>
+                <select id="filter-type" class="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+                    <option value="all">Semua</option>
+                    <option value="income">Pemasukan</option>
+                    <option value="expense">Pengeluaran</option>
+                </select>
+            </div>
+            <div id="history-list" class="space-y-3">
+                <!-- All transactions will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Page -->
+    <div id="page-stats" class="page p-4 pb-24">
+        <div class="bg-white rounded-xl shadow-lg p-4 mb-4">
+            <h2 class="text-lg font-bold text-gray-800 mb-4">Statistik Bulan Ini</h2>
+            <div class="space-y-4">
+                <div class="flex justify-between items-center">
+                    <span class="text-gray-600">Total Pemasukan</span>
+                    <span class="font-bold text-green-600" id="stats-income">Rp 0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-gray-600">Total Pengeluaran</span>
+                    <span class="font-bold text-red-600" id="stats-expense">Rp 0</span>
+                </div>
+                <div class="border-t pt-4">
+                    <div class="flex justify-between items-center">
+                        <span class="font-semibold">Saldo</span>
+                        <span class="font-bold text-blue-600" id="stats-balance">Rp 0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="bg-white rounded-xl shadow-lg p-4">
+            <h2 class="text-lg font-bold text-gray-800 mb-4">Kategori Pengeluaran</h2>
+            <div id="category-stats" class="space-y-3">
+                <!-- Category breakdown will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Add Transaction -->
+    <div id="modal-transaction" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-end sm:items-center justify-center">
+        <div class="bg-white w-full sm:w-96 sm:rounded-xl rounded-t-xl p-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold">Tambah Transaksi</h2>
+                <button id="close-modal" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+            </div>
+            
+            <form id="transaction-form" class="space-y-4">
+                <input type="hidden" id="edit-id">
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Jenis Transaksi</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="type-income" class="py-3 rounded-lg border-2 border-green-500 bg-green-50 text-green-600 font-semibold transition">
+                            💵 Pemasukan
+                        </button>
+                        <button type="button" id="type-expense" class="py-3 rounded-lg border-2 border-gray-200 text-gray-600 font-semibold transition">
+                            💸 Pengeluaran
+                        </button>
+                    </div>
+                    <input type="hidden" id="transaction-type" value="income">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Nominal (Rp)</label>
+                    <input type="number" id="amount" required min="1" 
+                           class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                           placeholder="Contoh: 50000">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Keterangan</label>
+                    <input type="text" id="description" required 
+                           class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                           placeholder="Contoh: Gaji, Makan siang">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Kategori</label>
+                    <select id="category" required 
+                            class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <!-- Categories will be populated by JS -->
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Tanggal</label>
+                    <input type="date" id="date" required 
+                           class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                
+                <button type="submit" class="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition">
+                    💾 Simpan Transaksi
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-6 py-2 z-40">
+        <div class="flex justify-around items-center">
+            <button class="bottom-nav-item active flex flex-col items-center py-2" data-page="dashboard">
+                <span class="text-2xl">🏠</span>
+                <span class="text-xs mt-1">Beranda</span>
+            </button>
+            <button class="bottom-nav-item flex flex-col items-center py-2" data-page="history">
+                <span class="text-2xl">📋</span>
+                <span class="text-xs mt-1">Riwayat</span>
+            </button>
+            <button class="bottom-nav-item flex flex-col items-center py-2" data-page="stats">
+                <span class="text-2xl">📊</span>
+                <span class="text-xs mt-1">Statistik</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        $(document).ready(function() {
+            // Data storage
+            let transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+            
+            // Categories
+            const incomeCategories = ['Gaji', 'Bonus', 'Investasi', 'Hadiah', 'Lainnya'];
+            const expenseCategories = ['Makanan', 'Transportasi', 'Belanja', 'Tagihan', 'Hiburan', 'Kesehatan', 'Pendidikan', 'Lainnya'];
+            
+            // Format currency
+            function formatCurrency(amount) {
+                return 'Rp ' + new Intl.NumberFormat('id-ID').format(amount);
+            }
+            
+            // Format date
+            function formatDate(dateString) {
+                const options = { day: 'numeric', month: 'short', year: 'numeric' };
+                return new Date(dateString).toLocaleDateString('id-ID', options);
+            }
+            
+            // Save to localStorage
+            function saveTransactions() {
+                localStorage.setItem('transactions', JSON.stringify(transactions));
+            }
+            
+            // Calculate totals
+            function calculateTotals() {
+                const income = transactions
+                    .filter(t => t.type === 'income')
+                    .reduce((sum, t) => sum + t.amount, 0);
+                
+                const expense = transactions
+                    .filter(t => t.type === 'expense')
+                    .reduce((sum, t) => sum + t.amount, 0);
+                
+                const balance = income - expense;
+                
+                $('#total-income').text(formatCurrency(income));
+                $('#total-expense').text(formatCurrency(expense));
+                $('#current-balance').text(formatCurrency(balance));
+                $('#stats-income').text(formatCurrency(income));
+                $('#stats-expense').text(formatCurrency(expense));
+                $('#stats-balance').text(formatCurrency(balance));
+            }
+            
+            // Render transaction item
+            function renderTransactionItem(t) {
+                const icon = t.type === 'income' ? '💵' : '💸';
+                const colorClass = t.type === 'income' ? 'text-green-600' : 'text-red-600';
+                const sign = t.type === 'income' ? '+' : '-';
+                
+                return `
+                    <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition" data-id="${t.id}">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-10 h-10 bg-white rounded-full flex items-center justify-center text-xl shadow">
+                                ${icon}
+                            </div>
+                            <div>
+                                <p class="font-semibold text-gray-800">${t.description}</p>
+                                <p class="text-xs text-gray-500">${t.category} • ${formatDate(t.date)}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <p class="font-bold ${colorClass}">${sign} ${formatCurrency(t.amount)}</p>
+                            <div class="flex space-x-2 mt-1">
+                                <button class="edit-btn text-xs text-blue-500 hover:text-blue-700">Edit</button>
+                                <button class="delete-btn text-xs text-red-500 hover:text-red-700">Hapus</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            // Render transactions list
+            function renderTransactions(filter = 'all') {
+                let filtered = [...transactions];
+                
+                if (filter !== 'all') {
+                    filtered = transactions.filter(t => t.type === filter);
+                }
+                
+                // Sort by date (newest first)
+                filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
+                
+                const listContainer = $('#transactions-list');
+                const historyList = $('#history-list');
+                const noTransactions = $('#no-transactions');
+                
+                if (filtered.length === 0) {
+                    listContainer.empty();
+                    historyList.empty();
+                    noTransactions.removeClass('hidden');
+                    return;
+                }
+                
+                noTransactions.addClass('hidden');
+                
+                // Render recent transactions (last 5)
+                const recent = filtered.slice(0, 5);
+                listContainer.html(recent.map(renderTransactionItem).join(''));
+                
+                // Render all transactions for history
+                historyList.html(filtered.map(renderTransactionItem).join(''));
+            }
+            
+            // Render category stats
+            function renderCategoryStats() {
+                const currentMonth = new Date().getMonth();
+                const currentYear = new Date().getFullYear();
+                
+                const monthlyExpenses = transactions.filter(t => {
+                    const tDate = new Date(t.date);
+                    return t.type === 'expense' && 
+                           tDate.getMonth() === currentMonth && 
+                           tDate.getFullYear() === currentYear;
+                });
+                
+                const categoryTotals = {};
+                monthlyExpenses.forEach(t => {
+                    categoryTotals[t.category] = (categoryTotals[t.category] || 0) + t.amount;
+                });
+                
+                const totalExpense = Object.values(categoryTotals).reduce((a, b) => a + b, 0);
+                
+                const container = $('#category-stats');
+                
+                if (Object.keys(categoryTotals).length === 0) {
+                    container.html('<p class="text-gray-400 text-center py-4">Belum ada data bulan ini</p>');
+                    return;
+                }
+                
+                const html = Object.entries(categoryTotals)
+                    .sort(([,a], [,b]) => b - a)
+                    .map(([category, amount]) => {
+                        const percentage = ((amount / totalExpense) * 100).toFixed(1);
+                        return `
+                            <div>
+                                <div class="flex justify-between text-sm mb-1">
+                                    <span>${category}</span>
+                                    <span class="font-semibold">${formatCurrency(amount)} (${percentage}%)</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2">
+                                    <div class="bg-red-500 h-2 rounded-full" style="width: ${percentage}%"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                
+                container.html(html);
+            }
+            
+            // Populate categories based on type
+            function populateCategories(type) {
+                const categories = type === 'income' ? incomeCategories : expenseCategories;
+                const select = $('#category');
+                select.empty();
+                categories.forEach(cat => {
+                    select.append(`<option value="${cat}">${cat}</option>`);
+                });
+            }
+            
+            // Switch page
+            function switchPage(pageName) {
+                $('.page').removeClass('active');
+                $(`#page-${pageName}`).addClass('active');
+                
+                $('.bottom-nav-item').removeClass('active');
+                $(`.bottom-nav-item[data-page="${pageName}"]`).addClass('active');
+                
+                if (pageName === 'stats') {
+                    renderCategoryStats();
+                }
+            }
+            
+            // Open modal
+            function openModal(editId = null) {
+                $('#modal-transaction').removeClass('hidden');
+                
+                if (editId) {
+                    const transaction = transactions.find(t => t.id === editId);
+                    if (transaction) {
+                        $('#edit-id').val(transaction.id);
+                        $('#transaction-type').val(transaction.type);
+                        $('#amount').val(transaction.amount);
+                        $('#description').val(transaction.description);
+                        $('#category').val(transaction.category);
+                        $('#date').val(transaction.date);
+                        
+                        // Update button styles
+                        if (transaction.type === 'income') {
+                            $('#type-income').addClass('border-green-500 bg-green-50 text-green-600')
+                                .removeClass('border-gray-200 text-gray-600');
+                            $('#type-expense').addClass('border-gray-200 text-gray-600')
+                                .removeClass('border-red-500 bg-red-50 text-red-600');
+                        } else {
+                            $('#type-expense').addClass('border-red-500 bg-red-50 text-red-600')
+                                .removeClass('border-gray-200 text-gray-600');
+                            $('#type-income').addClass('border-gray-200 text-gray-600')
+                                .removeClass('border-green-500 bg-green-50 text-green-600');
+                        }
+                        
+                        populateCategories(transaction.type);
+                    }
+                } else {
+                    // Reset form for new transaction
+                    $('#edit-id').val('');
+                    $('#transaction-type').val('income');
+                    $('#amount').val('');
+                    $('#description').val('');
+                    $('#date').val(new Date().toISOString().split('T')[0]);
+                    
+                    $('#type-income').addClass('border-green-500 bg-green-50 text-green-600')
+                        .removeClass('border-gray-200 text-gray-600');
+                    $('#type-expense').addClass('border-gray-200 text-gray-600')
+                        .removeClass('border-red-500 bg-red-50 text-red-600');
+                    
+                    populateCategories('income');
+                }
+            }
+            
+            // Close modal
+            function closeModal() {
+                $('#modal-transaction').addClass('hidden');
+                $('#transaction-form')[0].reset();
+            }
+            
+            // Event Handlers
+            
+            // Bottom navigation
+            $('.bottom-nav-item').click(function() {
+                const page = $(this).data('page');
+                switchPage(page);
+            });
+            
+            // Add transaction button
+            $('#btn-add-transaction').click(function() {
+                openModal();
+            });
+            
+            // Close modal
+            $('#close-modal').click(closeModal);
+            $('#modal-transaction').click(function(e) {
+                if (e.target === this) closeModal();
+            });
+            
+            // Type selection
+            $('#type-income').click(function() {
+                $('#transaction-type').val('income');
+                $(this).addClass('border-green-500 bg-green-50 text-green-600')
+                    .removeClass('border-gray-200 text-gray-600');
+                $('#type-expense').addClass('border-gray-200 text-gray-600')
+                    .removeClass('border-red-500 bg-red-50 text-red-600');
+                populateCategories('income');
+            });
+            
+            $('#type-expense').click(function() {
+                $('#transaction-type').val('expense');
+                $(this).addClass('border-red-500 bg-red-50 text-red-600')
+                    .removeClass('border-gray-200 text-gray-600');
+                $('#type-income').addClass('border-gray-200 text-gray-600')
+                    .removeClass('border-green-500 bg-green-50 text-green-600');
+                populateCategories('expense');
+            });
+            
+            // Form submit
+            $('#transaction-form').submit(function(e) {
+                e.preventDefault();
+                
+                const editId = $('#edit-id').val();
+                const transaction = {
+                    id: editId ? parseInt(editId) : Date.now(),
+                    type: $('#transaction-type').val(),
+                    amount: parseInt($('#amount').val()),
+                    description: $('#description').val(),
+                    category: $('#category').val(),
+                    date: $('#date').val()
+                };
+                
+                if (editId) {
+                    const index = transactions.findIndex(t => t.id === parseInt(editId));
+                    transactions[index] = transaction;
+                } else {
+                    transactions.push(transaction);
+                }
+                
+                saveTransactions();
+                calculateTotals();
+                renderTransactions($('#filter-type').val());
+                closeModal();
+                
+                alert('✅ Transaksi berhasil disimpan!');
+            });
+            
+            // Edit/Delete buttons (event delegation)
+            $(document).on('click', '.edit-btn', function() {
+                const id = parseInt($(this).closest('[data-id]').data('id'));
+                openModal(id);
+            });
+            
+            $(document).on('click', '.delete-btn', function() {
+                const id = parseInt($(this).closest('[data-id]').data('id'));
+                if (confirm('Yakin ingin menghapus transaksi ini?')) {
+                    transactions = transactions.filter(t => t.id !== id);
+                    saveTransactions();
+                    calculateTotals();
+                    renderTransactions($('#filter-type').val());
+                }
+            });
+            
+            // Filter change
+            $('#filter-type').change(function() {
+                renderTransactions($(this).val());
+            });
+            
+            // Initialize
+            calculateTotals();
+            renderTransactions();
+            $('#date').val(new Date().toISOString().split('T')[0]);
+        });
+    </script>
+</body>
+</html>
